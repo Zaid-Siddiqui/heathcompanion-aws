@@ -60,9 +60,12 @@ In Chrome/Edge, tap **🎤 Speak**, say the symptoms (Arabic or English, matchin
 The transcript is sent as the message. Browser speech recognition is used because Amazon Transcribe is outside the
 workshop's participant permissions.
 
-## Observability note
-`agentcore logs` / CloudWatch log groups work. The GenAI Observability *traces* view needs CloudWatch Transaction
-Search, which participants cannot enable (`application-signals:StartDiscovery` is denied) — mention this if asked.
+## Observability & evaluations note
+`agentcore logs --since 30m --query tool` works and shows every gateway tool call with trace ids. The GenAI
+Observability *traces* view and `agentcore run eval` both read CloudWatch Transaction Search spans, which participants
+cannot enable in this account (`application-signals:StartDiscovery` is denied; `run eval` reports "No session spans
+found"). Our quality gate is the 51-test pytest suite (emergency short-circuit, refusals, triage levels, tool logic,
+guardrail mapping) — mention this if asked.
 
 ## Talking points
 - Strands agent on AgentCore Runtime; 7 tools as one Lambda behind AgentCore Gateway (MCP, IAM auth, SigV4);
