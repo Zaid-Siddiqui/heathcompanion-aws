@@ -1,0 +1,65 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Health Companion hosted web UI (Lambda Function URL, Cognito-gated chat to the AgentCore Runtime)
+Parameters:
+  CodeBucket: { Type: String }
+  CodeKey: { Type: String }
+  RuntimeArn: { Type: String }
+  CognitoClientId: { Type: String }
+Resources:
+  WebRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: workshop-healthcompanion-web-role
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: invoke-agent-and-cognito
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: bedrock-agentcore:InvokeAgentRuntime
+                Resource:
+                  - !Ref RuntimeArn
+                  - !Sub "${RuntimeArn}/*"
+              - Effect: Allow
+                Action:
+                  - cognito-idp:InitiateAuth
+                  - cognito-idp:RespondToAuthChallenge
+                  - cognito-idp:GetUser
+                Resource: "*"
+  WebFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: workshop-healthcompanion-web
+      Runtime: python3.12
+      Handler: handler.handler
+      Role: !GetAtt WebRole.Arn
+      Timeout: 120
+      MemorySize: 512
+      Code: { S3Bucket: !Ref CodeBucket, S3Key: !Ref CodeKey }
+      Environment:
+        Variables:
+          RUNTIME_ARN: !Ref RuntimeArn
+          COGNITO_CLIENT_ID: !Ref CognitoClientId
+  WebUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !Ref WebFunction
+      AuthType: NONE
+  WebUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref WebFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+Outputs:
+  WebUrl:
+    Value: !GetAtt WebUrl.FunctionUrl

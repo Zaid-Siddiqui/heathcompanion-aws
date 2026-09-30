@@ -1,0 +1,6 @@
+{
+  "region": "us-west-2",
+  "user_pool_id": "us-west-2_XXXXXXXXX",
+  "client_id": "your-public-app-client-id",
+  "runtime_arn": "arn:aws:bedrock-agentcore:us-west-2:ACCOUNT:runtime/RUNTIME_ID"
+}

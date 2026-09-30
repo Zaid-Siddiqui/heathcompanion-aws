@@ -1,12 +1,12 @@
 """
 Health Companion — bilingual (English / Arabic), right-to-left aware chat UI.
 
-Based on the Future Vision hackathon shared interface. Signs in with Cognito,
-then streams replies from the deployed AgentCore Runtime. The signed-in user's
-email prefix is the memory actor_id; the demo patient is chosen in the sidebar.
+Signs in with Cognito, then streams replies from the deployed AgentCore Runtime.
+The signed-in user's email prefix is the memory actor_id; the demo patient is
+chosen in the sidebar.
 
 Run locally:
-    pip install streamlit boto3
+    pip install -r requirements.txt
     streamlit run app.py --server.port 8501
 """
 
@@ -33,13 +33,15 @@ STRINGS = {
         "password": "Password",
         "new_password": "Choose a new password",
         "set_password": "Set password",
+        "signing_in": "Signing in…",
         "logout": "Sign out",
         "patient": "Patient",
         "emergency": "Emergency? Call 998",
         "thinking": "Checking the guidelines…",
-        "speak": "🎤 Speak",
-        "stop": "⏹ Stop",
-        "voice_hint": "🎤 next to the message box: tap, describe your symptoms, tap ⏹. Needs Chrome or Edge (Brave blocks speech recognition).",
+        "voice": "Voice input",
+        "voice_hint": "Tap the mic, speak, tap again to stop. Works in Chrome or Edge.",
+        "voice_unavailable": "Voice input needs the streamlit-mic-recorder package. Type your message instead.",
+        "use_voice": "Use this",
     },
     "ar": {
         "title": "رفيق الصحة",
@@ -51,13 +53,15 @@ STRINGS = {
         "password": "كلمة المرور",
         "new_password": "اختر كلمة مرور جديدة",
         "set_password": "حفظ كلمة المرور",
+        "signing_in": "جارٍ تسجيل الدخول…",
         "logout": "تسجيل الخروج",
         "patient": "المريض",
         "emergency": "حالة طارئة؟ اتصل بالرقم 998",
         "thinking": "جارٍ مراجعة الإرشادات…",
-        "speak": "🎤 تحدّث",
-        "stop": "⏹ إيقاف",
-        "voice_hint": "🎤 بجانب مربع الرسالة: اضغط، صِف أعراضك، ثم اضغط ⏹. يعمل في Chrome أو Edge.",
+        "voice": "الإدخال الصوتي",
+        "voice_hint": "اضغط الميكروفون، تحدّث، ثم اضغط للإيقاف. يعمل في Chrome أو Edge.",
+        "voice_unavailable": "الإدخال الصوتي يحتاج حزمة streamlit-mic-recorder. اكتب رسالتك بدلاً من ذلك.",
+        "use_voice": "استخدم هذا",
     },
 }
 
@@ -70,88 +74,82 @@ PATIENTS = {
 }
 
 
+# --------------------------------------------------------------------------- #
+# Cached resources — created once per server, reused across every rerun so the
+# login screen and each keystroke do not rebuild boto3 clients or re-read files.
+# --------------------------------------------------------------------------- #
+
+@st.cache_resource(show_spinner=False)
+def cognito_client():
+    return boto3.client("cognito-idp", region_name=REGION)
+
+
+@st.cache_resource(show_spinner=False)
+def agentcore_client():
+    return boto3.client("bedrock-agentcore", region_name=REGION)
+
+
 @st.cache_data(show_spinner=False)
-def runtime_arn_from_stack() -> str:
-    try:
-        cfn = boto3.client("cloudformation", region_name=REGION)
-        for o in cfn.describe_stacks(StackName=STACK)["Stacks"][0]["Outputs"]:
-            if "RuntimeArn" in o["OutputKey"]:
-                return o["OutputValue"]
-    except Exception:  # noqa: BLE001 - fall back to config/env
-        pass
-    return ""
-
-
 def load_config() -> dict:
-    """Cognito + runtime configuration from cognito_config.json, env, or the deployed stack."""
-    config = {}
+    """Cognito + runtime config from cognito_config.json or env. Cached for the session."""
+    config: dict = {}
     path = os.environ.get("COGNITO_CONFIG", os.path.join(os.path.dirname(__file__), "cognito_config.json"))
     if os.path.exists(path):
         with open(path, "r", encoding="utf-8") as handle:
             config = json.load(handle)
     config.setdefault("client_id", os.environ.get("COGNITO_CLIENT_ID", ""))
-    config["runtime_arn"] = config.get("runtime_arn") or os.environ.get("AGENT_RUNTIME_ARN") or runtime_arn_from_stack()
+    # Prefer an explicit runtime_arn in the config/env; only touch CloudFormation
+    # as a last resort (it is slow and needs extra permissions).
+    config["runtime_arn"] = config.get("runtime_arn") or os.environ.get("AGENT_RUNTIME_ARN") or _runtime_arn_from_stack()
     return config
 
 
-def apply_direction(lang: str) -> None:
-    # Hide Streamlit's own chrome (menu, header, footer) for the demo, and dock the
-    # mic button on the chat bar next to the send arrow (mirrored for RTL).
-    side = "left" if lang == "ar" else "right"
-    css = (
+@st.cache_data(show_spinner=False)
+def _runtime_arn_from_stack() -> str:
+    try:
+        cfn = boto3.client("cloudformation", region_name=REGION)
+        for o in cfn.describe_stacks(StackName=STACK)["Stacks"][0]["Outputs"]:
+            if "RuntimeArn" in o["OutputKey"]:
+                return o["OutputValue"]
+    except Exception:  # noqa: BLE001 - config/env is the normal path
+        pass
+    return ""
+
+
+# --------------------------------------------------------------------------- #
+# Styling
+# --------------------------------------------------------------------------- #
+
+@st.cache_data(show_spinner=False)
+def _base_css() -> str:
+    # Static chrome-hiding + width. Cached so the string is built once.
+    return (
         "#MainMenu, header[data-testid='stHeader'], footer { visibility: hidden; height: 0; }"
-        # Fallback position until the script below moves the mic into the chat bar.
-        f" .st-key-voice_dock {{ position: fixed; {side}: 1.6rem; bottom: 1.45rem; width: 3rem; z-index: 1001; }}"
-        " .st-key-voice_dock iframe { height: 2.4rem !important; width: 2.6rem !important; }"
-        " .st-key-voice_dock > div { padding: 0; }"
-        " .block-container { max-width: 62rem; }"
+        " .block-container { max-width: 60rem; }"
     )
+
+
+def apply_direction(lang: str) -> None:
+    css = _base_css()
     if lang == "ar":
         css += " .stApp { direction: rtl; text-align: right; }"
     st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
 
 
-def _dock_mic_into_chat_bar() -> None:
-    """Move the mic widget inside Streamlit's chat bar, just before the send button.
-
-    Component iframes are same-origin, so a small script can reparent the keyed
-    container; a MutationObserver keeps it there when Streamlit re-renders.
-    """
-    import streamlit.components.v1 as components
-
-    components.html(
-        """<script>
-(function () {
-  const doc = window.parent.document;
-  function place() {
-    const dock = doc.querySelector('.st-key-voice_dock');
-    const send = doc.querySelector('button[data-testid="stChatInputSubmitButton"]');
-    if (!dock || !send) return false;
-    if (dock.parentElement === send.parentElement) return true;
-    dock.style.cssText = 'position:static;width:2.6rem;height:2.4rem;margin:0 0.2rem;flex:0 0 auto;';
-    send.parentElement.insertBefore(dock, send);
-    return true;
-  }
-  place();
-  const obs = new MutationObserver(() => place());
-  obs.observe(doc.body, { childList: true, subtree: true });
-})();
-</script>""",
-        height=0,
-    )
-
+# --------------------------------------------------------------------------- #
+# Auth
+# --------------------------------------------------------------------------- #
 
 def _finish_sign_in(resp: dict, email: str) -> None:
     st.session_state["token"] = resp.get("AuthenticationResult", {}).get("IdToken")
     st.session_state["actor_id"] = email.split("@")[0]
-    st.session_state["session_id"] = str(uuid.uuid4())  # ≥33 chars as the runtime requires
+    st.session_state["session_id"] = uuid.uuid4().hex.ljust(33, "0")  # runtime needs ≥33 chars
     st.session_state.pop("challenge", None)
 
 
 def sign_in(config: dict, email: str, password: str) -> bool:
-    client = boto3.client("cognito-idp", region_name=REGION)
     try:
-        resp = client.initiate_auth(
+        resp = cognito_client().initiate_auth(
             ClientId=config["client_id"],
             AuthFlow="USER_PASSWORD_AUTH",
             AuthParameters={"USERNAME": email, "PASSWORD": password},
@@ -168,9 +166,8 @@ def sign_in(config: dict, email: str, password: str) -> bool:
 
 def complete_new_password(config: dict, new_password: str) -> bool:
     ch = st.session_state["challenge"]
-    client = boto3.client("cognito-idp", region_name=REGION)
     try:
-        resp = client.respond_to_auth_challenge(
+        resp = cognito_client().respond_to_auth_challenge(
             ClientId=config["client_id"],
             ChallengeName="NEW_PASSWORD_REQUIRED",
             Session=ch["session"],
@@ -183,12 +180,15 @@ def complete_new_password(config: dict, new_password: str) -> bool:
     return True
 
 
+# --------------------------------------------------------------------------- #
+# Agent
+# --------------------------------------------------------------------------- #
+
 def stream_agent(config: dict, prompt: str, lang: str, patient_id: str):
     """Yield text chunks from the deployed AgentCore Runtime (SSE)."""
-    client = boto3.client("bedrock-agentcore", region_name=REGION)
     payload = {"prompt": prompt, "language": lang, "patient_id": patient_id,
                "actor_id": st.session_state["actor_id"]}
-    resp = client.invoke_agent_runtime(
+    resp = agentcore_client().invoke_agent_runtime(
         agentRuntimeArn=config["runtime_arn"],
         runtimeSessionId=st.session_state["session_id"],
         payload=json.dumps(payload).encode("utf-8"),
@@ -208,10 +208,65 @@ def stream_agent(config: dict, prompt: str, lang: str, patient_id: str):
             yield delta["text"]
 
 
+def voice_input(lang: str, text: dict) -> str | None:
+    """Optional microphone input, rendered in a stable sidebar slot.
+
+    The transcript is shown with a confirm button rather than sent automatically,
+    so a misheard phrase never fires a request on its own. Returns a prompt only
+    when the user presses "Use this".
+    """
+    try:
+        from streamlit_mic_recorder import speech_to_text
+    except ImportError:
+        st.sidebar.info(text["voice_unavailable"])
+        return None
+
+    st.sidebar.markdown("**" + text["voice"] + "**")
+    transcript = speech_to_text(
+        language=SPEECH_LANG[lang], start_prompt="🎤", stop_prompt="⏹",
+        use_container_width=True, key="voice",
+    )
+    st.sidebar.caption(text["voice_hint"])
+    if transcript:
+        st.sidebar.write("📝 " + transcript)
+        if st.sidebar.button(text["use_voice"], use_container_width=True, key="use_voice"):
+            return transcript
+    return None
+
+
+# --------------------------------------------------------------------------- #
+# App
+# --------------------------------------------------------------------------- #
+
+def render_login(config: dict, text: dict) -> None:
+    if "challenge" in st.session_state:
+        st.subheader(text["new_password"])
+        new_pw = st.text_input(text["new_password"], type="password")
+        if st.button(text["set_password"]) and new_pw:
+            with st.spinner(text["signing_in"]):
+                ok = complete_new_password(config, new_pw)
+            if ok:
+                st.rerun()
+        return
+
+    st.subheader(text["signin"])
+    with st.form("login", clear_on_submit=False):
+        email = st.text_input(text["email"])
+        password = st.text_input(text["password"], type="password")
+        submitted = st.form_submit_button(text["signin"], use_container_width=True)
+    if submitted and email and password:
+        with st.spinner(text["signing_in"]):
+            ok = sign_in(config, email, password)
+        if ok or "challenge" in st.session_state:
+            st.rerun()
+
+
 def main() -> None:
-    st.set_page_config(page_title="Health Companion · رفيق الصحة", page_icon="🩺", layout="wide")
+    st.set_page_config(page_title="Health Companion · رفيق الصحة", page_icon="🩺", layout="centered")
     config = load_config()
-    lang = st.sidebar.selectbox("Language / اللغة", ["en", "ar"], format_func=lambda v: {"en": "English", "ar": "العربية"}[v])
+    default_lang = 1 if st.query_params.get("lang") == "ar" else 0  # ?lang=ar opens in Arabic
+    lang = st.sidebar.selectbox("Language / اللغة", ["en", "ar"], index=default_lang,
+                                format_func=lambda v: {"en": "English", "ar": "العربية"}[v])
     apply_direction(lang)
     text = STRINGS[lang]
 
@@ -219,53 +274,29 @@ def main() -> None:
     st.caption(text["tagline"])
     st.sidebar.error("🚨 " + text["emergency"])
 
+    # --- not signed in ---
     if "token" not in st.session_state:
-        if "challenge" in st.session_state:
-            st.subheader(text["new_password"])
-            new_pw = st.text_input(text["new_password"], type="password")
-            if st.button(text["set_password"]) and new_pw and complete_new_password(config, new_pw):
-                st.rerun()
-            return
-        st.subheader(text["signin"])
-        email = st.text_input(text["email"])
-        password = st.text_input(text["password"], type="password")
-        if st.button(text["signin"]) and email and password:
-            if sign_in(config, email, password):
-                st.rerun()
-            elif "challenge" in st.session_state:
-                st.rerun()
+        render_login(config, text)
         return
 
+    # --- signed in ---
     patient_id = st.sidebar.selectbox(text["patient"], list(PATIENTS), format_func=lambda p: f"{p} · {PATIENTS[p]}")
-
-    st.sidebar.caption(text["voice_hint"])
+    st.sidebar.divider()
+    spoken = voice_input(lang, text)
+    st.sidebar.divider()
     st.sidebar.caption(f"actor: {st.session_state['actor_id']} · session: {st.session_state['session_id'][:8]}…")
-    if st.sidebar.button(text["logout"]):
+    if st.sidebar.button(text["logout"], use_container_width=True):
         st.session_state.clear()
         st.rerun()
+
     if not config.get("runtime_arn"):
-        st.warning("No runtime ARN found — deploy the stack or set AGENT_RUNTIME_ARN.")
+        st.warning("No runtime ARN found — set runtime_arn in cognito_config.json or AGENT_RUNTIME_ARN.")
 
     if "history" not in st.session_state:
         st.session_state["history"] = [("assistant", text["welcome"])]
     for role, message in st.session_state["history"]:
         with st.chat_message(role):
             st.markdown(message)
-
-    # Voice: browser speech recognition (Web Speech API) → transcript used as the prompt.
-    # Rendered in a keyed container so CSS can dock it onto the chat bar.
-    spoken = None
-    try:
-        from streamlit_mic_recorder import speech_to_text
-
-        with st.container(key="voice_dock"):
-            spoken = speech_to_text(
-                language=SPEECH_LANG[lang], start_prompt="🎤", stop_prompt="⏹",
-                use_container_width=True, key="voice",
-            )
-        _dock_mic_into_chat_bar()
-    except ImportError:
-        pass
 
     prompt = st.chat_input(text["input"]) or spoken
     if prompt:
@@ -275,7 +306,8 @@ def main() -> None:
         with st.chat_message("assistant"):
             with st.spinner(text["thinking"]):
                 reply = st.write_stream(stream_agent(config, prompt, lang, patient_id))
-        st.session_state["history"].append(("assistant", reply if isinstance(reply, str) else "".join(reply)))
+        final = reply if isinstance(reply, str) else "".join(reply)
+        st.session_state["history"].append(("assistant", final))
 
 
 if __name__ == "__main__":

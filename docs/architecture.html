@@ -1,0 +1,57 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Health Companion architecture</title>
+<style>
+  body{margin:0;background:#0b1020;font-family:Calibri,Arial,sans-serif;color:#eaf0ff}
+  .canvas{width:1400px;height:820px;position:relative;padding:28px;box-sizing:border-box}
+  .box{position:absolute;border-radius:14px;padding:14px 16px;box-sizing:border-box;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+  .box h3{margin:0 0 6px;font-size:22px;letter-spacing:.2px}
+  .box p{margin:0;font-size:15px;line-height:1.35;opacity:.92}
+  .box small{display:block;margin-top:6px;font-size:12.5px;opacity:.75}
+  .user{background:#1f2a44;border:2px solid #3d5a99}
+  .ui{background:#1a3a4a;border:2px solid #2dd4bf}
+  .rt{background:#2a2350;border:2px solid #8b7cf6}
+  .core{background:#3b2c1a;border:2px solid #f5a524}
+  .gw{background:#1e3a2a;border:2px solid #4ade80}
+  .data{background:#2a1f2f;border:2px solid #f472b6}
+  .safe{background:#3a1d1d;border:2px solid #f87171}
+  .arrow{position:absolute;height:3px;background:#9fb3ff;transform-origin:left center}
+  .arrow:after{content:"";position:absolute;right:-2px;top:-6px;border:7px solid transparent;border-left:12px solid #9fb3ff}
+  .lbl{position:absolute;font-size:13px;color:#c7d2fe;background:#0b1020;padding:2px 6px;border-radius:6px}
+  .title{position:absolute;left:28px;top:10px;font-size:26px;font-weight:700}
+  .region{position:absolute;right:28px;top:14px;font-size:14px;color:#c7d2fe;border:1px dashed #6b7fbf;padding:6px 10px;border-radius:8px}
+</style></head><body><div class="canvas">
+<div class="title">Health Companion — architecture</div>
+<div class="region">us-west-2 (hackathon) · me-central-1 in production — PHI never leaves the region</div>
+
+<div class="box user" style="left:28px;top:300px;width:200px;height:150px"><h3>Patient</h3><p>Arabic or English · text or voice · web or mobile</p><small>Aisha, 58, hypertensive, Arabic-speaking</small></div>
+
+<div class="box ui" style="left:270px;top:280px;width:230px;height:190px"><h3>Web UI</h3><p>Streamlit · bilingual · RTL · voice input (browser speech)</p><small>Sign-in: Amazon Cognito → actor_id for memory</small></div>
+
+<div class="box rt" style="left:545px;top:210px;width:330px;height:330px"><h3>AgentCore Runtime</h3><p><b>Strands agent</b> · Claude Sonnet 4.6 on Amazon Bedrock</p>
+<p style="margin-top:8px"><b>Safety layer (before the model)</b><br>• emergency red flags → “Call 998” • dosing → refusal • diagnosis → reframed</p>
+<p style="margin-top:8px"><b>Bedrock Guardrail</b> (baseline) on every input · topic hits mapped to specific refusals</p>
+<small>POST /invocations · GET /ping · SigV4 to Gateway</small></div>
+
+<div class="box core" style="left:545px;top:590px;width:330px;height:120px"><h3>AgentCore Memory</h3><p>USER_PREFERENCE (language) + SEMANTIC (symptoms, readings, bookings) · 7-day expiry · per-actor namespaces</p></div>
+
+<div class="box gw" style="left:920px;top:235px;width:210px;height:280px"><h3>AgentCore Gateway</h3><p>MCP · AWS_IAM auth · 7 tools on one Lambda</p><small>triage_symptoms · get_patient_history · check_medications · find_specialist · book_appointment · record_vitals · create_visit_summary</small></div>
+
+<div class="box data" style="left:1170px;top:100px;width:200px;height:125px"><h3>Knowledge Base</h3><p>Bedrock KB (S3 Vectors) · triage & medication guidelines</p></div>
+<div class="box data" style="left:1170px;top:245px;width:200px;height:125px"><h3>DynamoDB</h3><p>patients (history, meds, allergies, vitals, appointments) · providers</p></div>
+<div class="box data" style="left:1170px;top:390px;width:200px;height:110px"><h3>Amazon S3</h3><p>bilingual visit summaries (.md) · calendar invites (.ics)</p></div>
+<div class="box data" style="left:1170px;top:520px;width:200px;height:100px"><h3>Translate</h3><p>Arabic ⇄ English for KB queries & summaries</p></div>
+
+<div class="box safe" style="left:920px;top:640px;width:450px;height:110px"><h3>Observability & quality</h3><p>OTEL traces + CloudWatch logs per tool call · IaC: AgentCore CLI + CDK · 51 pytest checks for safety & tools</p></div>
+
+<div class="arrow" style="left:230px;top:375px;width:36px"></div>
+<div class="arrow" style="left:502px;top:375px;width:40px"></div>
+<div class="arrow" style="left:877px;top:375px;width:40px"></div>
+<div class="arrow" style="left:710px;top:542px;width:44px;transform:rotate(90deg)"></div>
+<div class="arrow" style="left:1132px;top:300px;width:60px;transform:rotate(-40deg)"></div>
+<div class="arrow" style="left:1132px;top:330px;width:36px"></div>
+<div class="arrow" style="left:1132px;top:360px;width:60px;transform:rotate(40deg)"></div>
+<div class="arrow" style="left:1132px;top:400px;width:70px;transform:rotate(58deg)"></div>
+<div class="lbl" style="left:214px;top:395px">chat / voice</div>
+<div class="lbl" style="left:498px;top:395px">invoke</div>
+<div class="lbl" style="left:876px;top:395px">MCP</div>
+</div></body></html>

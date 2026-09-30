@@ -1,0 +1,37 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Health Companion agentic flow</title>
+<style>
+  body{margin:0;background:#0d1321;font-family:Calibri,Arial,sans-serif;color:#eaf0ff}
+  .canvas{width:1680px;height:430px;position:relative;box-sizing:border-box;padding:18px 22px}
+  .step{position:absolute;top:18px;width:300px;height:300px;border-radius:14px;padding:14px 16px;box-sizing:border-box;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+  .step .n{display:inline-block;width:32px;height:32px;border-radius:50%;color:#0b1020;font-weight:700;text-align:center;line-height:32px;margin-right:8px;font-size:17px}
+  .step h3{display:inline;font-size:21px;margin:0;vertical-align:middle}
+  .step p{margin:9px 0 0;font-size:15px;line-height:1.38}
+  .step small{display:block;margin-top:8px;font-size:12.5px;color:#c7d2fe}
+  .s1{background:#3a1d1d;border:2px solid #f87171}.s1 .n{background:#f87171}
+  .s2{background:#2a2350;border:2px solid #8b7cf6}.s2 .n{background:#8b7cf6}
+  .s3{background:#1e3a2a;border:2px solid #4ade80}.s3 .n{background:#4ade80}
+  .s4{background:#3b2c1a;border:2px solid #f5a524}.s4 .n{background:#f5a524}
+  .s5{background:#1a3a4a;border:2px solid #2dd4bf}.s5 .n{background:#2dd4bf}
+  .arrow{position:absolute;top:166px;height:3px;width:24px;background:#9fb3ff}
+  .arrow:after{content:"";position:absolute;right:-3px;top:-6px;border:7px solid transparent;border-left:12px solid #9fb3ff}
+  .loop{position:absolute;left:22px;top:336px;width:1636px;height:76px;border:2px dashed #f87171;border-radius:14px;color:#fecaca;font-size:14.5px;line-height:1.45;padding:10px 14px;box-sizing:border-box}
+  .loop b{color:#fff}
+</style></head><body><div class="canvas">
+
+<div class="step s1" style="left:22px"><span class="n">◆</span><h3>Safety gate</h3><p>Before the model: bilingual red-flag check → <b>“Call 998”, stop</b>. Dosing question → refusal + pharmacist. Baseline Bedrock Guardrail on the input; its topics mapped to specific refusals.</p><small>safety.py · ApplyGuardrail (aj1aucep040k)</small></div>
+<div class="arrow" style="left:326px"></div>
+
+<div class="step s2" style="left:354px"><span class="n">◆</span><h3>Triage & escalate</h3><p><b>triage_symptoms</b> retrieves the guideline → urgency + specialty, cited. <b>get_patient_history</b>: hypertension on file → agent raises routine to <b>urgent</b>. <b>check_medications</b> flags amlodipine “for your doctor to confirm”.</p><small>Bedrock Knowledge Base · DynamoDB · Lambda via Gateway</small></div>
+<div class="arrow" style="left:658px"></div>
+
+<div class="step s3" style="left:686px"><span class="n">◆</span><h3>Route</h3><p><b>find_specialist</b>: neurology → ordered by insurance coverage, then earliest slot, with the reason stated. No specialist for the need? Falls back to a GP rather than inventing one.</p><small>DynamoDB providers · 4 specialties in the seed data</small></div>
+<div class="arrow" style="left:990px"></div>
+
+<div class="step s4" style="left:1018px"><span class="n">▶</span><h3>Act</h3><p>On “yes”: <b>book_appointment</b> writes the booking to the record + a calendar invite; <b>create_visit_summary</b> writes a bilingual doctor-ready summary and a “what to mention” reminder.</p><small>DynamoDB UpdateItem · S3 (.ics, .md) · Amazon Translate</small></div>
+<div class="arrow" style="left:1322px"></div>
+
+<div class="step s5" style="left:1350px"><span class="n">◆</span><h3>Remember & monitor</h3><p>AgentCore Memory extracts facts (episode, meds, booking, language) so “my headache is back” has context next session. Home readings → <b>record_vitals</b> grades normal → urgent → 998 with trend.</p><small>USER_PREFERENCE + SEMANTIC · Claude Sonnet 4.6 streams the reply</small></div>
+
+<div class="loop"><b>Conditionals and loops the agent handles itself:</b> emergency short-circuit skips every tool and the model · guardrail topic hit → refusal, no model call · diagnosis request → “I can't diagnose” then the flow continues · reading is emergency-grade → stop and escalate · no matching specialist → GP fallback · calendar-invite write fails → booking still stands · Arabic input → Arabic reply, KB queried in English via Translate.</div>
+</div></body></html>

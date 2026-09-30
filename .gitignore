@@ -40,3 +40,6 @@ HealthCompanion/web-ui/.venv/
 HealthCompanion/_*.txt
 HealthCompanion/_*.json
 _*.txt
+
+# Cognito config (workshop rule: never commit)
+cognito_config.json

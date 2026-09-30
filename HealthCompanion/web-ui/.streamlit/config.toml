@@ -5,7 +5,8 @@ toolbarMode = "viewer"
 gatherUsageStats = false
 
 [server]
-runOnSave = true
+runOnSave = false
+fileWatcherType = "none"
 
 [theme]
 base = "dark"
