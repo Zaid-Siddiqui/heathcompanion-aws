@@ -39,7 +39,7 @@ STRINGS = {
         "thinking": "Checking the guidelines…",
         "speak": "🎤 Speak",
         "stop": "⏹ Stop",
-        "voice_hint": "Tap Speak, describe your symptoms, tap Stop. Needs Chrome or Edge (Brave blocks speech recognition).",
+        "voice_hint": "🎤 next to the message box: tap, describe your symptoms, tap ⏹. Needs Chrome or Edge (Brave blocks speech recognition).",
     },
     "ar": {
         "title": "رفيق الصحة",
@@ -57,7 +57,7 @@ STRINGS = {
         "thinking": "جارٍ مراجعة الإرشادات…",
         "speak": "🎤 تحدّث",
         "stop": "⏹ إيقاف",
-        "voice_hint": "اضغط تحدّث، صِف أعراضك، ثم اضغط إيقاف — يعمل في Chrome/Edge.",
+        "voice_hint": "🎤 بجانب مربع الرسالة: اضغط، صِف أعراضك، ثم اضغط ⏹. يعمل في Chrome أو Edge.",
     },
 }
 
@@ -95,8 +95,16 @@ def load_config() -> dict:
 
 
 def apply_direction(lang: str) -> None:
-    # Hide Streamlit's own chrome (menu, header, footer) for the demo.
-    css = "#MainMenu, header[data-testid='stHeader'], footer { visibility: hidden; height: 0; }"
+    # Hide Streamlit's own chrome (menu, header, footer) for the demo, and dock the
+    # mic button on the chat bar next to the send arrow (mirrored for RTL).
+    side = "left" if lang == "ar" else "right"
+    css = (
+        "#MainMenu, header[data-testid='stHeader'], footer { visibility: hidden; height: 0; }"
+        f" .st-key-voice_dock {{ position: fixed; {side}: 1.6rem; bottom: 1.45rem; width: 3.4rem; z-index: 1001; }}"
+        " .st-key-voice_dock iframe { height: 3rem !important; }"
+        f" div[data-testid='stChatInput'] {{ margin-{side}: 4.6rem; }}"
+        " .block-container { max-width: 62rem; }"
+    )
     if lang == "ar":
         css += " .stApp { direction: rtl; text-align: right; }"
     st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
@@ -170,7 +178,7 @@ def stream_agent(config: dict, prompt: str, lang: str, patient_id: str):
 
 
 def main() -> None:
-    st.set_page_config(page_title="Health Companion · رفيق الصحة", page_icon="🩺", layout="centered")
+    st.set_page_config(page_title="Health Companion · رفيق الصحة", page_icon="🩺", layout="wide")
     config = load_config()
     lang = st.sidebar.selectbox("Language / اللغة", ["en", "ar"], format_func=lambda v: {"en": "English", "ar": "العربية"}[v])
     apply_direction(lang)
@@ -199,22 +207,7 @@ def main() -> None:
 
     patient_id = st.sidebar.selectbox(text["patient"], list(PATIENTS), format_func=lambda p: f"{p} · {PATIENTS[p]}")
 
-    # Voice: browser speech recognition (Web Speech API) → transcript used as the prompt.
-    spoken = None
-    try:
-        from streamlit_mic_recorder import speech_to_text
-
-        with st.sidebar:
-            st.markdown("---")
-            spoken = speech_to_text(
-                language=SPEECH_LANG[lang], start_prompt=text["speak"], stop_prompt=text["stop"],
-                use_container_width=True, key="voice",
-            )
-            st.caption(text["voice_hint"])
-            st.markdown("---")
-    except ImportError:
-        pass
-
+    st.sidebar.caption(text["voice_hint"])
     st.sidebar.caption(f"actor: {st.session_state['actor_id']} · session: {st.session_state['session_id'][:8]}…")
     if st.sidebar.button(text["logout"]):
         st.session_state.clear()
@@ -227,6 +220,20 @@ def main() -> None:
     for role, message in st.session_state["history"]:
         with st.chat_message(role):
             st.markdown(message)
+
+    # Voice: browser speech recognition (Web Speech API) → transcript used as the prompt.
+    # Rendered in a keyed container so CSS can dock it onto the chat bar.
+    spoken = None
+    try:
+        from streamlit_mic_recorder import speech_to_text
+
+        with st.container(key="voice_dock"):
+            spoken = speech_to_text(
+                language=SPEECH_LANG[lang], start_prompt="🎤", stop_prompt="⏹",
+                use_container_width=True, key="voice",
+            )
+    except ImportError:
+        pass
 
     prompt = st.chat_input(text["input"]) or spoken
     if prompt:
