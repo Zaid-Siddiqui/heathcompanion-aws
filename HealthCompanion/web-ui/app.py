@@ -100,14 +100,45 @@ def apply_direction(lang: str) -> None:
     side = "left" if lang == "ar" else "right"
     css = (
         "#MainMenu, header[data-testid='stHeader'], footer { visibility: hidden; height: 0; }"
-        f" .st-key-voice_dock {{ position: fixed; {side}: 1.6rem; bottom: 1.45rem; width: 3.4rem; z-index: 1001; }}"
-        " .st-key-voice_dock iframe { height: 3rem !important; }"
-        f" div[data-testid='stChatInput'] {{ margin-{side}: 4.6rem; }}"
+        # Fallback position until the script below moves the mic into the chat bar.
+        f" .st-key-voice_dock {{ position: fixed; {side}: 1.6rem; bottom: 1.45rem; width: 3rem; z-index: 1001; }}"
+        " .st-key-voice_dock iframe { height: 2.4rem !important; width: 2.6rem !important; }"
+        " .st-key-voice_dock > div { padding: 0; }"
         " .block-container { max-width: 62rem; }"
     )
     if lang == "ar":
         css += " .stApp { direction: rtl; text-align: right; }"
     st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
+
+
+def _dock_mic_into_chat_bar() -> None:
+    """Move the mic widget inside Streamlit's chat bar, just before the send button.
+
+    Component iframes are same-origin, so a small script can reparent the keyed
+    container; a MutationObserver keeps it there when Streamlit re-renders.
+    """
+    import streamlit.components.v1 as components
+
+    components.html(
+        """<script>
+(function () {
+  const doc = window.parent.document;
+  function place() {
+    const dock = doc.querySelector('.st-key-voice_dock');
+    const send = doc.querySelector('button[data-testid="stChatInputSubmitButton"]');
+    if (!dock || !send) return false;
+    if (dock.parentElement === send.parentElement) return true;
+    dock.style.cssText = 'position:static;width:2.6rem;height:2.4rem;margin:0 0.2rem;flex:0 0 auto;';
+    send.parentElement.insertBefore(dock, send);
+    return true;
+  }
+  place();
+  const obs = new MutationObserver(() => place());
+  obs.observe(doc.body, { childList: true, subtree: true });
+})();
+</script>""",
+        height=0,
+    )
 
 
 def _finish_sign_in(resp: dict, email: str) -> None:
@@ -232,6 +263,7 @@ def main() -> None:
                 language=SPEECH_LANG[lang], start_prompt="🎤", stop_prompt="⏹",
                 use_container_width=True, key="voice",
             )
+        _dock_mic_into_chat_bar()
     except ImportError:
         pass
 
