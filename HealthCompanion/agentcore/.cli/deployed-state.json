@@ -1,3 +1,37 @@
 {
-  "targets": {}
+  "targets": {
+    "default": {
+      "resources": {
+        "runtimes": {
+          "HealthCompanionAgent": {
+            "runtimeId": "HealthCompanion_HealthCompanionAgent-ABwSEU88dH",
+            "runtimeArn": "arn:aws:bedrock-agentcore:us-west-2:254266883591:runtime/HealthCompanion_HealthCompanionAgent-ABwSEU88dH",
+            "roleArn": "arn:aws:iam::254266883591:role/AgentCore-HealthCompanion-ApplicationAgentHealthCom-K0MJL6WeGsZQ"
+          }
+        },
+        "memories": {
+          "HealthMemory": {
+            "memoryId": "HealthCompanion_HealthMemory-bMJEFtF7od",
+            "memoryArn": "arn:aws:bedrock-agentcore:us-west-2:254266883591:memory/HealthCompanion_HealthMemory-bMJEFtF7od"
+          }
+        },
+        "mcp": {
+          "gateways": {
+            "health-tools": {
+              "gatewayId": "healthcompanion-health-tools-ii80nl7agq",
+              "gatewayArn": "arn:aws:bedrock-agentcore:us-west-2:254266883591:gateway/healthcompanion-health-tools-ii80nl7agq",
+              "gatewayUrl": "https://healthcompanion-health-tools-ii80nl7agq.gateway.bedrock-agentcore.us-west-2.amazonaws.com/mcp",
+              "targets": {
+                "health-lambda-tools": {
+                  "targetId": "DVGE6THINA"
+                }
+              }
+            }
+          }
+        },
+        "stackName": "AgentCore-HealthCompanion-default",
+        "deployHash": "f3bc5a4d624b8653"
+      }
+    }
+  }
 }
