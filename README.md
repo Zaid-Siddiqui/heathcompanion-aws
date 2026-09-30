@@ -1,13 +1,18 @@
-# Health Companion
+# Health Companion — رفيق الصحة
 
-Bilingual (Arabic / English) symptom-triage agent for UAE residents, built for the
+**Impact statement.** *Aisha, 58, hypertensive, Arabic-speaking, in Dubai — three days of headache and blurry
+vision, a two-week wait for her clinic, and an ER queue tonight.* Health Companion takes her from first
+symptom to a **booked, insurance-covered neurologist in about 90 seconds**, with a bilingual doctor-ready
+summary — and one avoidable ER visit removed. It never diagnoses or doses; emergencies go straight to 998.
+
+Bilingual (Arabic / English) symptom-navigation agent for UAE residents, built for the
 AWS Agentic AI Hackathon — Future Vision (Dubai, 2026) on **Amazon Bedrock AgentCore**
 with the **Strands Agents SDK**.
 
-> Fatima, 58, diabetic, Arabic-speaking, describes her symptoms. The agent gauges urgency
-> against clinical triage guidelines, checks her history and medications for red flags,
-> finds a covered specialist, and writes a bilingual visit summary for the doctor —
-> saving an unnecessary ER visit and getting her to the right care the same day.
+**Live app (hackathon account, temporary):** https://on7wenpf64z3aux7exf2hmg37i0ehqmz.lambda-url.us-west-2.on.aws/
+(Cognito sign-in) · **Deck & demo script:** [DEMO.md](DEMO.md) · **Architecture PDF:** [docs/architecture.pdf](docs/architecture.pdf)
+
+![Architecture](docs/architecture.png)
 
 ## What it does
 
@@ -46,6 +51,23 @@ with `ApplyGuardrail(source=OUTPUT)` showed it blocks the *compliant* phrasing t
 which would silently replace correct answers. The same probe found its `PROMPT_ATTACK` filter fires at MEDIUM
 confidence on ordinary patient phrasing ("Patient PAT-01 here, can you check my history…"), so only HIGH-confidence
 prompt-attack detections block; the rest are logged.
+
+## What we would build next
+
+1. **Lab-report upload** — Amazon Textract extracts text from a lab report and attaches it to the visit summary
+   (text only; we deliberately do not interpret X-rays or images — that is diagnosis).
+2. **Real scheduling** — DHA appointment APIs and nearest-clinic routing with Amazon Location Service, replacing
+   the seeded providers table and fixed 14:00 slot; production in `me-central-1`.
+3. **Proactive care** — SNS reminders before appointments and rehab / vitals check-ins driven by AgentCore Memory.
+4. **Hardening** — clinician-reviewed guidelines and thresholds, Cedar policies at the Gateway, Transaction Search
+   traces and continuous AgentCore evaluations (both blocked by participant permissions during the event).
+
+## What is real and what is seeded
+
+Real: the deployed AgentCore Runtime, Memory, Gateway + Lambda tools, Bedrock Knowledge Base retrieval, DynamoDB
+reads/writes, S3 summaries and calendar invites, the baseline Bedrock Guardrail, Cognito sign-in, Arabic/English.
+Seeded by the workshop kit: 3 patients, 4 providers, 2 guideline documents. Simplified: appointment time is a fixed
+slot on the provider's next available date; vitals thresholds are general adult ranges.
 
 ## Layout
 

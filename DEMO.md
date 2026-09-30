@@ -67,6 +67,14 @@ cannot enable in this account (`application-signals:StartDiscovery` is denied; `
 found"). Our quality gate is the 51-test pytest suite (emergency short-circuit, refusals, triage levels, tool logic,
 guardrail mapping) — mention this if asked.
 
+## Be honest about limits (judges reward this)
+**Real:** the deployed AgentCore Runtime, Memory, Gateway + Lambda tools, Bedrock Knowledge Base retrieval, DynamoDB
+reads/writes (bookings, vitals), S3 summaries/invites, baseline Guardrail, Cognito sign-in, Arabic/English.
+**Seeded / simplified:** 3 patients and 4 providers from the workshop kit (no live clinic APIs); appointment time is
+a fixed 14:00 slot on the provider's next available date; vitals thresholds are general adult ranges; the guideline
+KB is two documents. **Would harden next:** real scheduling APIs, clinician-reviewed thresholds and guidelines,
+me-central-1 residency, Transaction Search traces + continuous evals.
+
 ## Talking points
 - Strands agent on AgentCore Runtime; 7 tools as one Lambda behind AgentCore Gateway (MCP, IAM auth, SigV4);
   AgentCore Memory (user-preference + semantic); Bedrock Knowledge Base for guidelines; baseline Bedrock Guardrail.
