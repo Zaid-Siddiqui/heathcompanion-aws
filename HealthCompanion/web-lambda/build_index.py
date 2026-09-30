@@ -133,9 +133,15 @@ async function send(prompt) {
 
 # status line shows the signed-in actor
 replace_once('if (agentOnline) { dot.className = "dot ok"; txt.textContent = I18N[lang].online; }',
-             'if (agentOnline) { dot.className = "dot ok"; txt.textContent = I18N[lang].online + (actor ? " · " + actor : ""); }')
+             'if (new URLSearchParams(location.search).get("preview")) agentOnline = true;\n'
+             '  if (agentOnline) { dot.className = "dot ok"; txt.textContent = I18N[lang].online + (actor ? " · " + actor : ""); }')
 # boot: show gate unless a token exists
-replace_once('setLang("en");\nrefreshStatus();', 'setLang("en");\nshowGate(!token);\nrefreshStatus();')
+replace_once('setLang("en");\nrefreshStatus();',
+             '// ?lang=ar opens in Arabic; ?preview=1 hides the sign-in gate for screenshots (chat still needs a token)\n'
+             'const _qs = new URLSearchParams(location.search);\n'
+             'setLang(_qs.get("lang") === "ar" ? "ar" : "en");\n'
+             'showGate(!token && !_qs.get("preview"));\n'
+             'refreshStatus();')
 
 DST.write_text(html, encoding="utf-8")
 print("wrote", DST, len(html), "bytes")

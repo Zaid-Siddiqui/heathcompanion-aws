@@ -403,6 +403,7 @@ async function refreshStatus() {
   } catch (e) {
     agentOnline = false;
   }
+  if (new URLSearchParams(location.search).get("preview")) agentOnline = true;
   if (agentOnline) { dot.className = "dot ok"; txt.textContent = I18N[lang].online + (actor ? " · " + actor : ""); }
   else { dot.className = "dot bad"; txt.textContent = I18N[lang].offline; }
 }
@@ -512,8 +513,10 @@ $("input").addEventListener("keydown", (e) => {
 $("form").addEventListener("submit", (e) => { e.preventDefault(); send($("input").value); });
 
 // ---------- boot ----------
-setLang("en");
-showGate(!token);
+// ?lang=ar opens in Arabic; ?preview=1 hides the sign-in gate for screenshots (chat still needs a token)
+const _qs = new URLSearchParams(location.search);
+setLang(_qs.get("lang") === "ar" ? "ar" : "en");
+showGate(!token && !_qs.get("preview"));
 refreshStatus();
 setInterval(refreshStatus, 20000);
 </script>
