@@ -1,0 +1,26 @@
+
+  /* ---------- recorded-demo additions ---------- */
+  .bubble.rich { white-space: normal; }
+  .bubble.rich p { margin: 0 0 6px; }
+  .bubble.rich h4 { margin: 12px 0 6px; font-size: 15px; }
+  .bubble.rich h4:first-child { margin-top: 0; }
+  .bubble.rich ul { margin: 4px 0 8px; padding-inline-start: 20px; }
+  .bubble.rich li { margin: 2px 0; }
+  .bubble.rich blockquote { margin: 6px 0; padding: 7px 12px; color: var(--muted); font-style: italic;
+    background: rgba(120,150,210,0.08); border-radius: 8px; }
+  .bubble.rich code { font-size: 12.5px; background: rgba(120,150,210,0.14); padding: 1px 5px; border-radius: 5px; word-break: break-all; }
+  .bubble.rich .gap { height: 6px; }
+  .steps { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; }
+  .steps:empty { display: none; }
+  .step { font-size: 12px; color: var(--muted); display: flex; gap: 8px; align-items: baseline; animation: rise 0.25s ease; }
+  .step b { color: var(--brand); font-family: Consolas, "Courier New", monospace; font-weight: 600; white-space: nowrap; }
+  .step.safety b { color: var(--emergency); }
+  .scenarios { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 10px; align-items: center; }
+  .scenarios .lbl { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+  .scenarios button { border: 1px solid var(--border-strong); background: rgba(120,150,210,0.06); color: var(--text);
+    border-radius: 20px; padding: 6px 12px; font-size: 12px; cursor: pointer; font-family: var(--font); }
+  .scenarios button:hover:not(:disabled) { border-color: var(--brand); }
+  .scenarios button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .banner a, .disclaimer a { color: var(--brand); }
+  select:disabled { opacity: 1; cursor: default; }
+  @media (max-width: 620px) { .app { height: 100dvh; } .messages { padding: 14px; } }

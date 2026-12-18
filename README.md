@@ -9,10 +9,11 @@ Bilingual (Arabic / English) symptom-navigation agent for UAE residents, built f
 AWS Agentic AI Hackathon — Future Vision (Dubai, 2026) on **Amazon Bedrock AgentCore**
 with the **Strands Agents SDK**.
 
-**Running app:** local web UI (`HealthCompanion/web-ui`, Cognito sign-in) against the deployed AgentCore runtime.
-A hosted copy is deployed as a Lambda Function URL (`HealthCompanion/web-lambda`,
-https://on7wenpf64z3aux7exf2hmg37i0ehqmz.lambda-url.us-west-2.on.aws/) but Function URL invocation returns 403 in
-the workshop account even with IAM auth — an account policy, raised with the organisers.
+**Live demo (recorded):** https://zaid-siddiqui.github.io/heathcompanion-aws/ — a replay of responses captured
+from the agent while it was deployed on Amazon Bedrock AgentCore (30 Sep 2026). The hackathon AWS account has since
+been closed, so there is no live model behind the page; add `?lang=ar` for the Arabic, right-to-left view.
+Source: `HealthCompanion/web-demo` (builds `docs/index.html`). The original apps (`web-ui`, `web-lambda`) need a
+deployed AgentCore runtime to run.
 **Deck & demo script:** [DEMO.md](DEMO.md) · **Architecture PDF:** [docs/architecture.pdf](docs/architecture.pdf)
 
 ![Architecture](docs/architecture.png)
